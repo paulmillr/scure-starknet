@@ -226,6 +226,7 @@ export function sign(msgHash: Hex, privKey: Hex, opts?: SignOpts): ECDSASignatur
  * @param opts - Optional byte-signature decode options. See {@link VerifyOpts}; pass `format` to bypass legacy DER-first fallback and decode compact, recovered, or DER explicitly.
  * @returns Whether the signature is valid for the message hash.
  * @throws On Stark message hashes or signature values outside the Stark field range. {@link RangeError}
+ * @throws If `pubKey` is not a 33- or 65-byte public key, such as a 32-byte stark key. {@link RangeError}
  * @example
  * Verify a Stark signature against the message hash and public key.
  * ```ts
