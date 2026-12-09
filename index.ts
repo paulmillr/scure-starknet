@@ -15,7 +15,7 @@ import {
 import * as u from '@noble/curves/utils.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
-import { utf8ToBytes, type TArg, type TRet } from '@noble/hashes/utils.js';
+import { utf8ToBytes } from '@noble/hashes/utils.js';
 
 type Hex = Uint8Array | string;
 type PrivKey = Hex | bigint;
@@ -38,7 +38,7 @@ export const MAX_VALUE: bigint = /* @__PURE__ */ BigInt(
 
 // qlen for RFC 6979 bits2int truncation on the 252-bit Stark subgroup order.
 const nBitLength = 252;
-function bits2int(bytes: TArg<Uint8Array>): bigint {
+function bits2int(bytes: Uint8Array): bigint {
   // Strip leading 0s so padded hashes don't get truncated as 256-bit inputs.
   while (bytes[0] === 0) bytes = bytes.subarray(1);
   // Copy-pasted from weierstrass.ts
@@ -46,7 +46,7 @@ function bits2int(bytes: TArg<Uint8Array>): bigint {
   const num = u.bytesToNumberBE(bytes);
   return delta > 0 ? num >> BigInt(delta) : num;
 }
-function hex0xToBytes(hex: string): TRet<Uint8Array> {
+function hex0xToBytes(hex: string): Uint8Array {
   if (typeof hex === 'string') {
     hex = strip0x(hex); // allow 0x prefix
     if (hex.length & 1) hex = '0' + hex; // allow unpadded hex
@@ -79,7 +79,7 @@ const STARK_ECDSA = {
   lowS: false, // Allow high-s signatures
   // Custom truncation routines for stark curve
   bits2int,
-  bits2int_modN: (bytes: TArg<Uint8Array>): bigint => {
+  bits2int_modN: (bytes: Uint8Array): bigint => {
     // 63-hex-digit hashes need a 4-bit left shift to match StarkWare's fixMsgHashLen path.
     // 2102820b232636d200cb21f1d330f20d096cae09d1bf3edb1cc333ddee11318 =>
     // 2102820b232636d200cb21f1d330f20d096cae09d1bf3edb1cc333ddee113180
@@ -102,18 +102,18 @@ const Point: WeierstrassPointCons<bigint> = /* @__PURE__ */ (() => weierstrass(S
 // SHA-256 feeds RFC6979 while public APIs accept prehashed Stark messages.
 const ECDSA = /* @__PURE__ */ (() => ecdsa(Point, sha256, STARK_ECDSA))();
 
-function toBytes(hex: TArg<Hex>): TRet<Uint8Array> {
-  return (typeof hex === 'string' ? u.hexToBytes(hex) : hex) as TRet<Uint8Array>;
+function toBytes(hex: Hex): Uint8Array {
+  return (typeof hex === 'string' ? u.hexToBytes(hex) : hex) as Uint8Array;
 }
 
 // bigint private keys are canonicalized to 32 bytes; string/Uint8Array inputs stay raw.
-function toBytesPriv(hex: TArg<PrivKey>): TRet<Uint8Array> {
-  return (typeof hex === 'bigint' ? Point.Fn.toBytes(hex) : toBytes(hex)) as TRet<Uint8Array>;
+function toBytesPriv(hex: PrivKey): Uint8Array {
+  return (typeof hex === 'bigint' ? Point.Fn.toBytes(hex) : toBytes(hex)) as Uint8Array;
 }
 
 // Public hex inputs accept 0x prefixes and odd lengths before Uint8Array validation.
-function ensureBytes(hex: TArg<Hex>): TRet<Uint8Array> {
-  return u.abytes(typeof hex === 'string' ? hex0xToBytes(hex) : hex) as TRet<Uint8Array>;
+function ensureBytes(hex: Hex): Uint8Array {
+  return u.abytes(typeof hex === 'string' ? hex0xToBytes(hex) : hex) as Uint8Array;
 }
 
 /**
@@ -128,7 +128,7 @@ function ensureBytes(hex: TArg<Hex>): TRet<Uint8Array> {
  * normalizePrivateKey('1');
  * ```
  */
-export function normalizePrivateKey(privKey: TArg<Hex>): string {
+export function normalizePrivateKey(privKey: Hex): string {
   return u.bytesToHex(ensureBytes(privKey)).padStart(64, '0');
 }
 /**
@@ -142,7 +142,7 @@ export function normalizePrivateKey(privKey: TArg<Hex>): string {
  * getPublicKey('1');
  * ```
  */
-export function getPublicKey(privKey: TArg<Hex>, isCompressed = false): TRet<Uint8Array> {
+export function getPublicKey(privKey: Hex, isCompressed = false): Uint8Array {
   return ECDSA.getPublicKey(u.hexToBytes(normalizePrivateKey(privKey)), isCompressed);
 }
 /**
@@ -160,7 +160,7 @@ export function getPublicKey(privKey: TArg<Hex>, isCompressed = false): TRet<Uin
  * getSharedSecret('1', getPublicKey('2'));
  * ```
  */
-export function getSharedSecret(privKeyA: TArg<Hex>, pubKeyB: TArg<Hex>): TRet<Uint8Array> {
+export function getSharedSecret(privKeyA: Hex, pubKeyB: Hex): Uint8Array {
   // Peer public keys follow the same public hex normalization as other exported APIs.
   // This includes 0x-prefixed strings.
   return ECDSA.getSharedSecret(u.hexToBytes(normalizePrivateKey(privKeyA)), ensureBytes(pubKeyB));
@@ -176,7 +176,7 @@ function checkSignature(signature: ECDSASignature) {
     throw new RangeError(`inv(Signature.s) should be [1, ${MAX_VALUE})`);
 }
 
-function checkMessage(msgHash: TArg<Hex>) {
+function checkMessage(msgHash: Hex) {
   const bytes = ensureBytes(msgHash);
   const num = u.bytesToNumberBE(bytes);
   // num < 0 impossible here
@@ -201,11 +201,7 @@ function checkMessage(msgHash: TArg<Hex>) {
  * sign('1', '2');
  * ```
  */
-export function sign(
-  msgHash: TArg<Hex>,
-  privKey: TArg<Hex>,
-  opts?: TArg<SignOpts>
-): ECDSASignature {
+export function sign(msgHash: Hex, privKey: Hex, opts?: SignOpts): ECDSASignature {
   // Starknet callers provide an already-hashed field element; allowing prehash=true would hash it again and break verify().
   if (typeof opts?.prehash !== 'undefined' && opts.prehash !== false)
     throw new TypeError(
@@ -240,9 +236,9 @@ export function sign(
  * ```
  */
 export function verify(
-  signature: TArg<ECDSASignature | Hex>,
-  msgHash: TArg<Hex>,
-  pubKey: TArg<Hex>,
+  signature: ECDSASignature | Hex,
+  msgHash: Hex,
+  pubKey: Hex,
   opts?: VerifyOpts
 ): boolean {
   if (!(signature instanceof Signature)) {
@@ -290,13 +286,13 @@ const Signature: ECDSASignatureCons = /* @__PURE__ */ (() => ECDSA.Signature)();
  * ```
  */
 const utils: {
-  normPrivateKeyToScalar: (key: TArg<PrivKey>) => bigint;
+  normPrivateKeyToScalar: (key: PrivKey) => bigint;
   isValidPrivateKey(privateKey: PrivKey): boolean;
   randomPrivateKey: () => Uint8Array;
   precompute: (windowSize?: number, point?: WeierstrassPoint<bigint>) => WeierstrassPoint<bigint>;
 } = /* @__PURE__ */ (() =>
   Object.freeze({
-    normPrivateKeyToScalar: (key: TArg<PrivKey>): bigint => {
+    normPrivateKeyToScalar: (key: PrivKey): bigint => {
       const bytes = toBytesPriv(key);
       const scalar = Point.Fn.fromBytes(bytes);
       if (!Point.Fn.isValidNot0(scalar)) throw new RangeError('wrong secret scalar');
@@ -320,7 +316,7 @@ export { Point, Signature, utils };
 
 // Internal callers pass compressed SEC 1 point bytes; drop the format byte and return the
 // canonical unpadded x-coordinate as 0x hex.
-function extractX(bytes: TArg<Uint8Array>): string {
+function extractX(bytes: Uint8Array): string {
   const hex = u.bytesToHex(bytes.subarray(1));
   const stripped = hex.replace(/^0+/gm, ''); // strip leading 0s
   return `0x${stripped}`;
@@ -343,7 +339,7 @@ function strip0x(hex: string) {
  * grindKey('01');
  * ```
  */
-export function grindKey(seed: TArg<Hex>): string {
+export function grindKey(seed: Hex): string {
   const _seed = ensureBytes(seed);
   const sha256mask = 2n ** 256n;
   const limit = sha256mask - mod(sha256mask, CURVE_ORDER);
@@ -365,7 +361,7 @@ export function grindKey(seed: TArg<Hex>): string {
  * getStarkKey('1');
  * ```
  */
-export function getStarkKey(privateKey: TArg<Hex>): string {
+export function getStarkKey(privateKey: Hex): string {
   return extractX(getPublicKey(privateKey, true));
 }
 
@@ -507,7 +503,7 @@ const PEDERSEN_POINTS2 = /* @__PURE__ */ (() =>
   pedersenPrecompute(PEDERSEN_POINTS[3], PEDERSEN_POINTS[4]))();
 
 type PedersenArg = Hex | bigint | number;
-function pedersenArg(arg: TArg<PedersenArg>): bigint {
+function pedersenArg(arg: PedersenArg): bigint {
   let value: bigint;
   if (typeof arg === 'bigint') {
     value = arg;
@@ -525,7 +521,7 @@ function pedersenArg(arg: TArg<PedersenArg>): bigint {
 }
 
 /** Warning: Not algorithmic constant-time. */
-function pedersenSingle(point: _Point, value: TArg<PedersenArg>, constants: _Point[]) {
+function pedersenSingle(point: _Point, value: PedersenArg, constants: _Point[]) {
   let x = pedersenArg(value);
   // Keep the fixed 252-step walk so table indices stay aligned with the StarkWare subset-sum
   // constants even after x becomes 0.
@@ -555,7 +551,7 @@ function pedersenSingle(point: _Point, value: TArg<PedersenArg>, constants: _Poi
  * pedersen(1, 2);
  * ```
  */
-export function pedersen(x: TArg<PedersenArg>, y: TArg<PedersenArg>): string {
+export function pedersen(x: PedersenArg, y: PedersenArg): string {
   let point: _Point = PEDERSEN_POINTS[0];
   point = pedersenSingle(point, x, PEDERSEN_POINTS1);
   point = pedersenSingle(point, y, PEDERSEN_POINTS2);
@@ -576,13 +572,13 @@ export function pedersen(x: TArg<PedersenArg>, y: TArg<PedersenArg>): string {
  * ```
  */
 export const computeHashOnElements = (
-  data: TArg<PedersenArg[]>,
+  data: PedersenArg[],
   fn: typeof pedersen = pedersen
-): TRet<PedersenArg> => {
+): PedersenArg => {
   // Validate public container/callback args before spread/reduce hides which argument was wrong.
   if (!Array.isArray(data)) throw new TypeError('"data" expected array, got type=' + typeof data);
   afunc(fn);
-  return [0, ...data, data.length].reduce((x, y) => fn(x, y)) as TRet<PedersenArg>;
+  return [0, ...data, data.length].reduce((x, y) => fn(x, y)) as PedersenArg;
 };
 
 // Starknet keccak keeps the low 250 bits of Keccak-256 so the bigint stays below the
@@ -600,11 +596,10 @@ const MASK_250 = /* @__PURE__ */ u.bitMask(250);
  * keccak(new Uint8Array([1, 2, 3]));
  * ```
  */
-export const keccak = (data: TArg<Uint8Array>): bigint =>
-  u.bytesToNumberBE(keccak_256(data)) & MASK_250;
+export const keccak = (data: Uint8Array): bigint => u.bytesToNumberBE(keccak_256(data)) & MASK_250;
 // Interpret SHA-256's 32-byte digest as one big-endian integer for ERC-2645 limbs and
 // grindKey rejection sampling.
-const sha256Num = (data: TArg<Uint8Array>): bigint => u.bytesToNumberBE(sha256(data));
+const sha256Num = (data: Uint8Array): bigint => u.bytesToNumberBE(sha256(data));
 
 // Poseidon hash
 // Unused for now
@@ -846,10 +841,10 @@ export function poseidonHash(x: bigint, y: bigint, fn: PoseidonFn = poseidonSmal
  * ```
  */
 export function poseidonHashFunc(
-  x: TArg<Uint8Array>,
-  y: TArg<Uint8Array>,
+  x: Uint8Array,
+  y: Uint8Array,
   fn: PoseidonFn = poseidonSmall
-): TRet<Uint8Array> {
+): Uint8Array {
   afunc(fn);
   return u.numberToVarBytesBE(poseidonHash(u.bytesToNumberBE(x), u.bytesToNumberBE(y), fn));
 }
