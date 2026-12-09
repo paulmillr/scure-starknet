@@ -14,7 +14,7 @@
   "devDependencies": {
     "@paulmillr/jsbt": "0.7.3",
     "bismar": "0.1.9",
-    "@scure/base": "2.4.0",
+    "@scure/base": "2.5.1",
     "@scure/bip32": "2.4.0",
     "@scure/bip39": "2.4.0",
     "@types/node": "26.3.0",
