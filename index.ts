@@ -46,7 +46,7 @@ function bits2int(bytes: Uint8Array): bigint {
   const num = u.bytesToNumberBE(bytes);
   return delta > 0 ? num >> BigInt(delta) : num;
 }
-function hex0xToBytes(hex: string): Uint8Array {
+function hex0xToBytes(hex: string): Uint8Array<ArrayBuffer> {
   if (typeof hex === 'string') {
     hex = strip0x(hex); // allow 0x prefix
     if (hex.length & 1) hex = '0' + hex; // allow unpadded hex
@@ -103,17 +103,17 @@ const Point: WeierstrassPointCons<bigint> = /* @__PURE__ */ (() => weierstrass(S
 const ECDSA = /* @__PURE__ */ (() => ecdsa(Point, sha256, STARK_ECDSA))();
 
 function toBytes(hex: Hex): Uint8Array {
-  return (typeof hex === 'string' ? u.hexToBytes(hex) : hex) as Uint8Array;
+  return typeof hex === 'string' ? u.hexToBytes(hex) : hex;
 }
 
 // bigint private keys are canonicalized to 32 bytes; string/Uint8Array inputs stay raw.
 function toBytesPriv(hex: PrivKey): Uint8Array {
-  return (typeof hex === 'bigint' ? Point.Fn.toBytes(hex) : toBytes(hex)) as Uint8Array;
+  return typeof hex === 'bigint' ? Point.Fn.toBytes(hex) : toBytes(hex);
 }
 
 // Public hex inputs accept 0x prefixes and odd lengths before Uint8Array validation.
 function ensureBytes(hex: Hex): Uint8Array {
-  return u.abytes(typeof hex === 'string' ? hex0xToBytes(hex) : hex) as Uint8Array;
+  return u.abytes(typeof hex === 'string' ? hex0xToBytes(hex) : hex);
 }
 
 /**
@@ -289,7 +289,7 @@ const Signature: ECDSASignatureCons = /* @__PURE__ */ (() => ECDSA.Signature)();
 const utils: {
   normPrivateKeyToScalar: (key: PrivKey) => bigint;
   isValidPrivateKey(privateKey: PrivKey): boolean;
-  randomPrivateKey: () => Uint8Array;
+  randomPrivateKey: () => Uint8Array<ArrayBuffer>;
   precompute: (windowSize?: number, point?: WeierstrassPoint<bigint>) => WeierstrassPoint<bigint>;
 } = /* @__PURE__ */ (() =>
   Object.freeze({
@@ -575,12 +575,11 @@ export function pedersen(x: PedersenArg, y: PedersenArg): string {
 export const computeHashOnElements = (
   data: PedersenArg[],
   fn: typeof pedersen = pedersen
-): Uint8Array<ArrayBuffer> | string | bigint | number => {
+): string => {
   // Validate public container/callback args before spread/reduce hides which argument was wrong.
   if (!Array.isArray(data)) throw new TypeError('"data" expected array, got type=' + typeof data);
   afunc(fn);
-  return [0, ...data, data.length].reduce((x, y) => fn(x, y)) as
-    Uint8Array<ArrayBuffer> | string | bigint | number;
+  return [0, ...data, data.length].reduce((x, y) => fn(x, y)) as string;
 };
 
 // Starknet keccak keeps the low 250 bits of Keccak-256 so the bigint stays below the
