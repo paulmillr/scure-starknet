@@ -46,7 +46,7 @@ function bits2int(bytes: Uint8Array): bigint {
   const num = u.bytesToNumberBE(bytes);
   return delta > 0 ? num >> BigInt(delta) : num;
 }
-function hex0xToBytes(hex: string): Uint8Array {
+function hex0xToBytes(hex: string): Uint8Array<ArrayBuffer> {
   if (typeof hex === 'string') {
     hex = strip0x(hex); // allow 0x prefix
     if (hex.length & 1) hex = '0' + hex; // allow unpadded hex
@@ -103,17 +103,17 @@ const Point: WeierstrassPointCons<bigint> = /* @__PURE__ */ (() => weierstrass(S
 const ECDSA = /* @__PURE__ */ (() => ecdsa(Point, sha256, STARK_ECDSA))();
 
 function toBytes(hex: Hex): Uint8Array {
-  return (typeof hex === 'string' ? u.hexToBytes(hex) : hex) as Uint8Array;
+  return typeof hex === 'string' ? u.hexToBytes(hex) : hex;
 }
 
 // bigint private keys are canonicalized to 32 bytes; string/Uint8Array inputs stay raw.
 function toBytesPriv(hex: PrivKey): Uint8Array {
-  return (typeof hex === 'bigint' ? Point.Fn.toBytes(hex) : toBytes(hex)) as Uint8Array;
+  return typeof hex === 'bigint' ? Point.Fn.toBytes(hex) : toBytes(hex);
 }
 
 // Public hex inputs accept 0x prefixes and odd lengths before Uint8Array validation.
 function ensureBytes(hex: Hex): Uint8Array {
-  return u.abytes(typeof hex === 'string' ? hex0xToBytes(hex) : hex) as Uint8Array;
+  return u.abytes(typeof hex === 'string' ? hex0xToBytes(hex) : hex);
 }
 
 /**
@@ -142,7 +142,7 @@ export function normalizePrivateKey(privKey: Hex): string {
  * getPublicKey('1');
  * ```
  */
-export function getPublicKey(privKey: Hex, isCompressed = false): Uint8Array {
+export function getPublicKey(privKey: Hex, isCompressed = false): Uint8Array<ArrayBuffer> {
   return ECDSA.getPublicKey(u.hexToBytes(normalizePrivateKey(privKey)), isCompressed);
 }
 /**
@@ -160,7 +160,7 @@ export function getPublicKey(privKey: Hex, isCompressed = false): Uint8Array {
  * getSharedSecret('1', getPublicKey('2'));
  * ```
  */
-export function getSharedSecret(privKeyA: Hex, pubKeyB: Hex): Uint8Array {
+export function getSharedSecret(privKeyA: Hex, pubKeyB: Hex): Uint8Array<ArrayBuffer> {
   // Peer public keys follow the same public hex normalization as other exported APIs.
   // This includes 0x-prefixed strings.
   return ECDSA.getSharedSecret(u.hexToBytes(normalizePrivateKey(privKeyA)), ensureBytes(pubKeyB));
@@ -289,7 +289,7 @@ const Signature: ECDSASignatureCons = /* @__PURE__ */ (() => ECDSA.Signature)();
 const utils: {
   normPrivateKeyToScalar: (key: PrivKey) => bigint;
   isValidPrivateKey(privateKey: PrivKey): boolean;
-  randomPrivateKey: () => Uint8Array;
+  randomPrivateKey: () => Uint8Array<ArrayBuffer>;
   precompute: (windowSize?: number, point?: WeierstrassPoint<bigint>) => WeierstrassPoint<bigint>;
 } = /* @__PURE__ */ (() =>
   Object.freeze({
@@ -575,11 +575,11 @@ export function pedersen(x: PedersenArg, y: PedersenArg): string {
 export const computeHashOnElements = (
   data: PedersenArg[],
   fn: typeof pedersen = pedersen
-): PedersenArg => {
+): string => {
   // Validate public container/callback args before spread/reduce hides which argument was wrong.
   if (!Array.isArray(data)) throw new TypeError('"data" expected array, got type=' + typeof data);
   afunc(fn);
-  return [0, ...data, data.length].reduce((x, y) => fn(x, y)) as PedersenArg;
+  return [0, ...data, data.length].reduce((x, y) => fn(x, y)) as string;
 };
 
 // Starknet keccak keeps the low 250 bits of Keccak-256 so the bigint stays below the
@@ -845,7 +845,7 @@ export function poseidonHashFunc(
   x: Uint8Array,
   y: Uint8Array,
   fn: PoseidonFn = poseidonSmall
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   afunc(fn);
   return u.numberToVarBytesBE(poseidonHash(u.bytesToNumberBE(x), u.bytesToNumberBE(y), fn));
 }
