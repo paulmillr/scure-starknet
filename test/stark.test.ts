@@ -190,8 +190,10 @@ describe('starknet', () => {
         { r: maxR, s: maxS + 1n + 1n, msg: maxMsgHash, name: 'invalid s' },
         { r: maxR, s: maxS, msg: maxMsgHash + 1n, name: 'invalid msgHash' },
       ];
+      // A 32-byte value is not a public key encoding (33 or 65 bytes), so verify throws
+      // instead of returning false.
+      throws(() => verif({ r: maxR, s: maxS }, maxMsgHash, maxStarkKey), RangeError);
       // Verify that max values actually works
-      verif({ r: maxR, s: maxS }, maxMsgHash, maxStarkKey);
       verif({ r: maxR, s: maxS }, maxMsgHash, maxStarkKey2);
       for (const v of vectors) {
         throws(() => verif(v, v.msg, maxStarkKey), v.name);
