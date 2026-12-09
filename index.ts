@@ -142,7 +142,7 @@ export function normalizePrivateKey(privKey: Hex): string {
  * getPublicKey('1');
  * ```
  */
-export function getPublicKey(privKey: Hex, isCompressed = false): Uint8Array {
+export function getPublicKey(privKey: Hex, isCompressed = false): Uint8Array<ArrayBuffer> {
   return ECDSA.getPublicKey(u.hexToBytes(normalizePrivateKey(privKey)), isCompressed);
 }
 /**
@@ -160,7 +160,7 @@ export function getPublicKey(privKey: Hex, isCompressed = false): Uint8Array {
  * getSharedSecret('1', getPublicKey('2'));
  * ```
  */
-export function getSharedSecret(privKeyA: Hex, pubKeyB: Hex): Uint8Array {
+export function getSharedSecret(privKeyA: Hex, pubKeyB: Hex): Uint8Array<ArrayBuffer> {
   // Peer public keys follow the same public hex normalization as other exported APIs.
   // This includes 0x-prefixed strings.
   return ECDSA.getSharedSecret(u.hexToBytes(normalizePrivateKey(privKeyA)), ensureBytes(pubKeyB));
@@ -574,11 +574,12 @@ export function pedersen(x: PedersenArg, y: PedersenArg): string {
 export const computeHashOnElements = (
   data: PedersenArg[],
   fn: typeof pedersen = pedersen
-): PedersenArg => {
+): Uint8Array<ArrayBuffer> | string | bigint | number => {
   // Validate public container/callback args before spread/reduce hides which argument was wrong.
   if (!Array.isArray(data)) throw new TypeError('"data" expected array, got type=' + typeof data);
   afunc(fn);
-  return [0, ...data, data.length].reduce((x, y) => fn(x, y)) as PedersenArg;
+  return [0, ...data, data.length].reduce((x, y) => fn(x, y)) as
+    Uint8Array<ArrayBuffer> | string | bigint | number;
 };
 
 // Starknet keccak keeps the low 250 bits of Keccak-256 so the bigint stays below the
@@ -844,7 +845,7 @@ export function poseidonHashFunc(
   x: Uint8Array,
   y: Uint8Array,
   fn: PoseidonFn = poseidonSmall
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   afunc(fn);
   return u.numberToVarBytesBE(poseidonHash(u.bytesToNumberBE(x), u.bytesToNumberBE(y), fn));
 }
