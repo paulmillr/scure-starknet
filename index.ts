@@ -432,7 +432,9 @@ export function getAccountPath(
     throw new RangeError(`Wrong index=${index}`);
   const layerNum = int31(sha256Num(utf8ToBytes(layer)));
   const applicationNum = int31(sha256Num(utf8ToBytes(application)));
-  const eth = u.hexToNumber(strip0x(ethereumAddress));
+  const ethHex = strip0x(ethereumAddress);
+  if (ethHex.length === 0) throw new RangeError('"ethereumAddress" expected non-empty hex string');
+  const eth = u.hexToNumber(ethHex);
   // BIP32 child indices must already be concrete non-negative integers before path-string
   // formatting.
   return `m/2645'/${layerNum}'/${applicationNum}'/${int31(eth)}'/${int31(eth >> 31n)}'/${index}`;

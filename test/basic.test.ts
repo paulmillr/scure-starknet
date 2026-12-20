@@ -169,4 +169,11 @@ describe('starknet basic', () => {
   });
 });
 
+
+it('getAccountPath rejects empty ethereumAddress', () => {
+  for (const emptyAddr of ['', '0x', '0X']) {
+    throws(() => starknet.getAccountPath('starkex', 'app', emptyAddr, 0), RangeError);
+  }
+});
+
 it.runWhen(import.meta.url);
